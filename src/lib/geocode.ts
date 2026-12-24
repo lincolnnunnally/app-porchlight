@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { findPlace } from "./place-lookup";
 
 export type GeocodeHit = {
   lat: number;
@@ -11,30 +12,8 @@ export const geocodeAddress = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GeocodeHit | null> => {
     const q = String(data?.q ?? "").trim();
     if (q.length < 5) return null;
-    const url = new URL("https://nominatim.openstreetmap.org/search");
-    url.searchParams.set("format", "jsonv2");
-    url.searchParams.set("limit", "1");
-    url.searchParams.set("q", q);
-    const res = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent":
-          "Porchlight/1.0 (https://porchlight.unitedundergod.org; lookup for a house record)",
-      },
+    const hit = await findPlace("porchlight", { q }).catch(() => {
+      throw new Error("Could not pin this address just now.");
     });
-    if (!res.ok) {
-      throw new Error(`Could not pin this address (${res.status}).`);
-    }
-    const rows = (await res.json()) as Array<{
-      lat: string;
-      lon: string;
-      display_name: string;
-    }>;
-    const hit = rows[0];
-    if (!hit) return null;
-    return {
-      lat: Number(hit.lat),
-      lng: Number(hit.lon),
-      display: hit.display_name,
-    };
+    return hit && { lat: hit.lat, lng: hit.lng, display: hit.label };
   });
